@@ -11,31 +11,19 @@ export default function DarkModeProvider({
 
   useEffect(() => {
     setMounted(true)
-    
-    const storedSettings = localStorage.getItem('userSettings')
-    if (storedSettings) {
-      const settings = JSON.parse(storedSettings)
-      if (settings.darkMode) {
-        document.documentElement.classList.add('dark')
-      } else {
-        document.documentElement.classList.remove('dark')
-      }
+    // Prefer cookie-stored theme, fall back to system
+    const match = document.cookie.match(/(?:^|; )theme=([^;]+)/)
+    const theme = match ? decodeURIComponent(match[1]) : null
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark')
+    } else if (theme === 'light') {
+      document.documentElement.classList.remove('dark')
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.classList.add('dark')
     }
     
-    const handleStorageChange = () => {
-      const updatedSettings = localStorage.getItem('userSettings')
-      if (updatedSettings) {
-        const settings = JSON.parse(updatedSettings)
-        if (settings.darkMode) {
-          document.documentElement.classList.add('dark')
-        } else {
-          document.documentElement.classList.remove('dark')
-        }
-      }
-    }
-    
-    window.addEventListener('storage', handleStorageChange)
-    return () => window.removeEventListener('storage', handleStorageChange)
+    // no storage listener needed since cookies aren't reactive in-window
+    return
   }, [])
 
   if (!mounted) return null

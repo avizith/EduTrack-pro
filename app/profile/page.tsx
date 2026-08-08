@@ -31,39 +31,24 @@ export default function ProfilePage() {
     }
     
     if (user?.id) {
-      const storedStudents = localStorage.getItem('studentsData')
-      if (storedStudents) {
+      ;(async () => {
         try {
-          const parsedStudents = JSON.parse(storedStudents)
-          setStudents(parsedStudents)
-          const studentRecord = parsedStudents.find((s: any) => s.id === user.id)
-          if (studentRecord) {
-            setEditData({
-              name: studentRecord.name,
-              email: studentRecord.email,
-              avatar: studentRecord.avatar || studentRecord.profileImage || user.profileImage || ''
-            })
-          } else {
-            setEditData({
-              name: user.name || '',
-              email: user.email || '',
-              avatar: user.profileImage || ''
-            })
+          const res = await fetch(`/api/students/${user.id}`)
+          if (res.ok) {
+            const json = await res.json()
+            if (json.data) {
+              const studentRecord = json.data
+              setEditData({ name: studentRecord.name || user.name || '', email: studentRecord.email || user.email || '', avatar: studentRecord.profileImage || user.profileImage || '' })
+              setStudents([studentRecord])
+              return
+            }
           }
-        } catch (error) {
-          setEditData({
-            name: user.name || '',
-            email: user.email || '',
-            avatar: user.profileImage || ''
-          })
+        } catch (err) {
+          console.error('Failed to load student record for profile', err)
         }
-      } else {
-        setEditData({
-          name: user.name || '',
-          email: user.email || '',
-          avatar: user.profileImage || ''
-        })
-      }
+
+        setEditData({ name: user.name || '', email: user.email || '', avatar: user.profileImage || '' })
+      })()
     }
   }, [user, router])
 
@@ -73,58 +58,33 @@ export default function ProfilePage() {
       return
     }
 
-    setIsSaving(true)
+    setIsSaving(true);
 
-    try {
-      const storedStudents = localStorage.getItem('studentsData')
-      let updatedStudents = students
+    (async () => {
+      try {
+        const res = await fetch(`/api/students/${user?.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: editData.name, email: editData.email, profileImage: editData.avatar }),
+        })
 
-      if (storedStudents) {
-        updatedStudents = JSON.parse(storedStudents).map((student: any) =>
-          student.id === user?.id
-            ? {
-                ...student,
-                name: editData.name,
-                email: editData.email,
-                avatar: editData.avatar
-              }
-            : student
-        )
-      } else {
-        updatedStudents = [{
-          id: user?.id,
-          name: editData.name,
-          email: editData.email,
-          avatar: editData.avatar,
-          courses: user?.courses || [],
-          cgpa: user?.cgpa || 0,
-          semester: user?.semester || 1,
-          department: user?.department || 'N/A'
-        }]
-      }
+        if (!res.ok) {
+          const text = await res.text()
+          throw new Error(text || 'Failed to update profile')
+        }
 
-      localStorage.setItem('studentsData', JSON.stringify(updatedStudents))
-
-      const updatedUser = {
-        ...user,
-        name: editData.name,
-        email: editData.email,
-        profileImage: editData.avatar
-      }
-      
-      updateUser(updatedUser)
-      setStudents(updatedStudents)
-      setIsEditing(false)
-
-      setTimeout(() => {
-        setIsSaving(false)
+        const json = await res.json()
+        const updated = json.data
+        updateUser(updated)
+        setIsEditing(false)
         alert('Profile updated successfully!')
-      }, 500)
-    } catch (error) {
-      console.error('Error saving profile:', error)
-      setIsSaving(false)
-      alert('Error saving profile')
-    }
+      } catch (error) {
+        console.error('Error saving profile:', error)
+        alert('Error saving profile')
+      } finally {
+        setIsSaving(false)
+      }
+    })()
   }
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

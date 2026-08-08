@@ -58,6 +58,7 @@ export const students = mysqlTable('students', {
   gpa: decimal('gpa', { precision: 3, scale: 2 }).default('0.00'),
   enrollmentDate: timestamp('enrollmentDate').defaultNow(),
   status: varchar('status', { length: 50 }).notNull().default('active'),
+  password: text('password'),
   profileImage: text('profileImage'),
   bio: text('bio'),
   createdAt: timestamp('createdAt').defaultNow(),
@@ -194,4 +195,24 @@ export const gpaTrend = mysqlTable('gpaTrend', {
   gpa: decimal('gpa', { precision: 3, scale: 2 }).notNull(),
   cumulativeGpa: decimal('cumulativeGpa', { precision: 3, scale: 2 }),
   createdAt: timestamp('createdAt').defaultNow(),
+})
+
+// Teachers table
+export const teachers = mysqlTable('teachers', {
+  id: int('id').primaryKey().autoincrement(),
+  userId: varchar('userId', { length: 255 }).notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  email: varchar('email', { length: 255 }).notNull(),
+  department: varchar('department', { length: 100 }).notNull(),
+  phone: varchar('phone', { length: 20 }),
+  designation: varchar('designation', { length: 100 }).notNull(),
+  specialization: varchar('specialization', { length: 255 }),
+  qualification: varchar('qualification', { length: 255 }),
+  hireDate: timestamp('hireDate').defaultNow(),
+  status: varchar('status', { length: 50 }).notNull().default('active'),
+  password: text('password'),
+  profileImage: text('profileImage'),
+  bio: text('bio'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow().onUpdateNow(),
 })

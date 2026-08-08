@@ -1,41 +1,38 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useUser } from '@/lib/user-context'
 import { motion } from 'framer-motion'
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { Bell, Lock, Eye, Database, Mail, Volume2, Moon, ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
 
+const defaultSettings = {
+  emailNotifications: true,
+  pushNotifications: false,
+  darkMode: true,
+  twoFactorAuth: false,
+  dataBackup: true,
+  soundEnabled: true,
+}
+
 export default function SettingsPage() {
-  const [user, setUser] = useState<any>(null)
-  const [settings, setSettings] = useState({
-    emailNotifications: true,
-    pushNotifications: false,
-    darkMode: true,
-    twoFactorAuth: false,
-    dataBackup: true,
-    soundEnabled: true,
-  })
+  const { user } = useUser()
+  const [settings, setSettings] = useState(defaultSettings)
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user')
-    if (storedUser) {
-      setUser(JSON.parse(storedUser))
-    }
-
-    const storedSettings = localStorage.getItem('userSettings')
+    const storedSettings = document.cookie.split('; ').find(row => row.startsWith('userSettings='))
     if (storedSettings) {
-      const parsedSettings = JSON.parse(storedSettings)
-      setSettings(parsedSettings)
-      
-      if (parsedSettings.darkMode) {
-        document.documentElement.classList.add('dark')
+      try {
+        const parsedSettings = JSON.parse(decodeURIComponent(storedSettings.split('=')[1]))
+        setSettings(parsedSettings)
+        if (parsedSettings.darkMode) document.documentElement.classList.add('dark')
+      } catch (err) {
+        console.error('Failed to parse userSettings cookie', err)
       }
     } else {
-      if (settings.darkMode) {
-        document.documentElement.classList.add('dark')
-      }
+      if (defaultSettings.darkMode) document.documentElement.classList.add('dark')
     }
   }, [])
 
@@ -58,8 +55,6 @@ export default function SettingsPage() {
     if (setting === 'soundEnabled' && newSettings.soundEnabled) {
       playNotificationSound()
     }
-    
-    localStorage.setItem('userSettings', JSON.stringify(newSettings))
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -83,13 +78,20 @@ export default function SettingsPage() {
   }
 
   const handleSave = () => {
-    localStorage.setItem('userSettings', JSON.stringify(settings))
     if (settings.soundEnabled) {
       playNotificationSound()
     }
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
+
+  useEffect(() => {
+    try {
+      document.cookie = `userSettings=${encodeURIComponent(JSON.stringify(settings))}; path=/; max-age=${60 * 60 * 24 * 365}`
+    } catch (err) {
+      console.error('Failed to persist user settings to cookie', err)
+    }
+  }, [settings])
 
   if (!user) return null
 

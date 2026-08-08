@@ -3,13 +3,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
 
 interface User {
-  id: number
+  id: number | string
   name: string
   email: string
   isAdmin: boolean
+  role?: string
   department?: string
-  semester?: number
-  cgpa?: number
+  batch?: string
+  gpa?: string | number
   status?: string
   profileImage?: string
   courses?: any[]
@@ -19,8 +20,8 @@ interface User {
 
 interface UserContextType {
   user: User | null
-  updateUser: (updates: Partial<User>) => void
-  setUser: (user: User | null) => void
+  updateUser: (updates: Partial<User>) => Promise<void> | void
+  setUser: (user: User | null) => Promise<void> | void
   refreshUser: () => void
 }
 
@@ -30,59 +31,76 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<User | null>(null)
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user')
-    if (storedUser) {
+    async function load() {
       try {
-        setUserState(JSON.parse(storedUser))
-      } catch (error) {
-        console.error('Error parsing user from localStorage:', error)
+        const res = await fetch('/api/auth/session')
+        if (res.ok) {
+          const json = await res.json()
+          if (json.data) {
+            setUserState(json.data)
+            return
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load session from API', err)
       }
     }
+
+    load()
   }, [])
 
-  const updateUser = useCallback((updates: Partial<User>) => {
+  const updateUser = useCallback(async (updates: Partial<User>) => {
     setUserState((prevUser) => {
       if (!prevUser) return prevUser
-      
-      const updatedUser = { ...prevUser, ...updates }
-      localStorage.setItem('user', JSON.stringify(updatedUser))
-      
-      window.dispatchEvent(
-        new CustomEvent('userUpdated', { detail: updatedUser })
-      )
-      
-      return updatedUser
+      return { ...prevUser, ...updates }
     })
-  }, [])
 
-  const setUser = useCallback((newUser: User | null) => {
+    const id = (updates as any).id ?? (user as any)?.id
+    if (!id) return
+
+    try {
+      const payload = { ...(user as any), ...updates }
+      await fetch('/api/students/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    } catch (err) {
+      console.error('Failed to persist user update to API', err)
+    }
+  }, [user])
+
+  const setUser = useCallback(async (newUser: User | null) => {
     setUserState(newUser)
     if (newUser) {
-      localStorage.setItem('user', JSON.stringify(newUser))
-      window.dispatchEvent(
-        new CustomEvent('userUpdated', { detail: newUser })
-      )
+      try {
+        await fetch('/api/auth/session', { method: 'POST', body: JSON.stringify({ user: newUser }) })
+      } catch (err) {
+        console.error('Failed to set session via API', err)
+      }
     } else {
-      localStorage.removeItem('user')
-      window.dispatchEvent(
-        new CustomEvent('userUpdated', { detail: null })
-      )
+      try {
+        await fetch('/api/auth/logout', { method: 'POST' })
+      } catch (err) {
+        console.error('Failed to clear session via API', err)
+      }
     }
   }, [])
 
   const refreshUser = useCallback(() => {
-    const storedUser = localStorage.getItem('user')
-    if (storedUser) {
+    async function refresh() {
       try {
-        const parsed = JSON.parse(storedUser)
-        setUserState(parsed)
-        window.dispatchEvent(
-          new CustomEvent('userUpdated', { detail: parsed })
-        )
-      } catch (error) {
-        console.error('Error refreshing user:', error)
+        const res = await fetch('/api/auth/session')
+        if (res.ok) {
+          const json = await res.json()
+          setUserState(json.data || null)
+        }
+      } catch (err) {
+        console.error('Failed to refresh user from API', err)
       }
     }
+
+    refresh()
   }, [])
 
   useEffect(() => {

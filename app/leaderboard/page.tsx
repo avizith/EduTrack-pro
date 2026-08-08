@@ -1,18 +1,37 @@
+"use client"
+
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { Trophy, Medal } from 'lucide-react'
-import { studentsData } from '@/lib/students-data'
+import { useEffect, useState } from 'react'
+
 
 export default function LeaderboardPage() {
-  // Sort all students by GPA to create rankings
-  const allStudents = Object.values(studentsData).map((student, index) => ({
+  const [students, setStudents] = useState<any[]>([])
+
+  useEffect(() => {
+    ;(async () => {
+      try {
+        const res = await fetch('/api/students')
+        if (res.ok) {
+          const json = await res.json()
+          setStudents(Array.isArray(json.data) ? json.data : [])
+        }
+      } catch (err) {
+        console.error('Failed to load students for leaderboard', err)
+        setStudents([])
+      }
+    })()
+  }, [])
+
+  const allStudents = students.map((student: any, index: number) => ({
     rank: index + 1,
     name: student.name,
     department: student.department,
-    gpa: student.gpa,
-    achievements: student.achievements?.length || 0,
-    badges: student.achievements?.filter((a: any) => a.badge).length || 0,
+    gpa: Number(student.gpa) || 0,
+    achievements: (student.achievements || []).length,
+    badges: (student.achievements || []).filter((a: any) => a.badge).length || 0,
     email: student.email,
-    id: student.id
+    id: student.id,
   })).sort((a, b) => b.gpa - a.gpa)
 
   const topPerformers = allStudents.slice(0, 5)

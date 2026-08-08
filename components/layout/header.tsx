@@ -24,19 +24,18 @@ export function Header() {
     const html = document.documentElement
     html.classList.toggle('dark')
     setIsDark(!isDark)
-    localStorage.setItem('theme', isDark ? 'light' : 'dark')
+    // store theme in cookie for server-aware preference
+    document.cookie = `theme=${isDark ? 'light' : 'dark'}; path=/; max-age=${60 * 60 * 24 * 365}`
   }
 
   const handleLogout = async () => {
-    localStorage.removeItem('user')
-    localStorage.removeItem('isLoggedIn')
-    localStorage.removeItem('userSettings')
-    localStorage.removeItem('studentsData')
-    localStorage.removeItem('profileImage')
-    document.cookie = 'isLoggedIn=; path=/; max-age=0'
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (err) {
+      console.error('Logout API failed', err)
+    }
     setUser(null)
     setShowDropdown(false)
-    await new Promise(resolve => setTimeout(resolve, 100))
     router.push('/login')
   }
 
@@ -136,7 +135,7 @@ export function Header() {
                 <p className="text-sm font-semibold text-foreground">{isHydrated && user?.name ? user.name : 'User'}</p>
                 <p className="text-xs text-muted-foreground mt-1">{isHydrated && user ? (user.isAdmin ? 'Administrator' : 'Student') : 'Loading'}</p>
                 {isHydrated && user?.email && <p className="text-xs text-muted-foreground mt-1">{user.email}</p>}
-                {isHydrated && user?.department && <p className="text-xs text-muted-foreground mt-1">{user.department}{user.semester ? ` - Semester ${user.semester}` : ''}</p>}
+                {isHydrated && user?.department && <p className="text-xs text-muted-foreground mt-1">{user.department}{user.batch ? ` - Batch ${user.batch}` : ''}</p>}
               </div>
               <button
                 onClick={handleLogout}

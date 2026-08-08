@@ -1,28 +1,57 @@
+'use client'
+
+import { useState, useEffect } from 'react'
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
-import { Mail, Phone, Award, TrendingUp } from 'lucide-react'
+import { Mail, Phone, Award, TrendingUp, Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import { studentsData } from '@/lib/students-data'
+// seed import removed; students loaded from API
 
 export default function StudentsPage() {
-  // Convert all students from studentsData into an array
-  const students = Object.values(studentsData).map(student => ({
-    id: student.id,
-    name: student.name,
-    email: student.email,
-    department: student.department,
-    batch: student.batch || '2023',
-    gpa: student.gpa,
-    status: student.status || 'active'
-  }))
+  const [students, setStudents] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    async function loadStudents() {
+      setIsLoading(true)
+      try {
+        const res = await fetch('/api/students')
+        if (res.ok) {
+          const json = await res.json()
+          if (json.data && Array.isArray(json.data) && json.data.length > 0) {
+            setStudents(json.data.map((s: any) => ({
+              id: s.id,
+              name: s.name,
+              email: s.email,
+              department: s.department || 'General',
+              batch: s.batch || '2023',
+              gpa: s.gpa ? parseFloat(s.gpa) : 3.5,
+              status: s.status || 'active'
+            })))
+            setIsLoading(false)
+            return
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch failed, reading fallback data:', err)
+      }
+
+      // If API fails, show empty list and let admin re-sync
+      setStudents([])
+      setIsLoading(false)
+    }
+
+    loadStudents()
+  }, [])
 
   // Calculate department statistics from all students
   const departmentStats: { [key: string]: { count: number; avgGpa: number; gpas: number[] } } = {}
   students.forEach(student => {
-    if (!departmentStats[student.department]) {
-      departmentStats[student.department] = { count: 0, avgGpa: 0, gpas: [] }
+    const dept = student.department || 'General'
+    if (!departmentStats[dept]) {
+      departmentStats[dept] = { count: 0, avgGpa: 0, gpas: [] }
     }
-    departmentStats[student.department].count += 1
-    departmentStats[student.department].gpas.push(student.gpa)
+    departmentStats[dept].count += 1
+    departmentStats[dept].gpas.push(Number(student.gpa) || 3.5)
   })
 
   // Calculate average GPAs

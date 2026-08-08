@@ -1,15 +1,57 @@
 'use client'
 
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
-import { studentsData } from '@/lib/students-data'
+// student data fetched from API
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Mail, Phone, MapPin, Calendar, BookOpen, Trophy, Activity, TrendingUp } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
 
-export default function StudentProfilePage({ params }: { params: { id: string } }) {
-  const studentId = parseInt(params.id)
-  const student = studentsData[studentId as keyof typeof studentsData]
+import { useState, useEffect, use } from 'react'
+
+export default function StudentProfilePage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
+  const resolvedParams = typeof (params as any).then === 'function' ? use(params as Promise<{ id: string }>) : (params as { id: string })
+  const studentId = parseInt(resolvedParams.id, 10)
+
+  const [student, setStudent] = useState<any>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    async function loadStudent() {
+      setIsLoading(true)
+      try {
+        const res = await fetch(`/api/students/${studentId}`)
+        if (res.ok) {
+          const json = await res.json()
+          if (json.data) {
+            setStudent(json.data)
+            setIsLoading(false)
+            return
+          }
+        }
+      } catch (err) {
+        console.warn('API fetch failed for student ID:', err)
+      }
+
+      // If API fails, show not found
+      setStudent(null)
+      setIsLoading(false)
+    }
+
+    if (!isNaN(studentId)) {
+      loadStudent()
+    }
+  }, [studentId])
+
+  if (isLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-20 text-muted-foreground">
+          <p className="animate-pulse font-medium">Loading student profile...</p>
+        </div>
+      </DashboardLayout>
+    )
+  }
 
   if (!student) {
     return (
@@ -133,7 +175,7 @@ export default function StudentProfilePage({ params }: { params: { id: string } 
               Courses
             </h2>
             <div className="space-y-4">
-              {student.courses.map((course) => (
+              {(student.courses || []).map((course: any) => (
                 <div key={course.id} className="flex items-between justify-between pb-4 border-b border-border/50">
                   <div>
                     <p className="font-medium">{course.name}</p>
@@ -154,7 +196,7 @@ export default function StudentProfilePage({ params }: { params: { id: string } 
               Achievements
             </h2>
             <div className="space-y-4">
-              {student.achievements.map((achievement) => (
+              {(student.achievements || []).map((achievement: any) => (
                 <div key={achievement.id} className="pb-4 border-b border-border/50">
                   <div className="flex items-start gap-3">
                     <span className="text-2xl">{achievement.badge}</span>
@@ -177,7 +219,7 @@ export default function StudentProfilePage({ params }: { params: { id: string } 
             GPA Trend
           </h2>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={student.gpaTrend}>
+            <LineChart data={student.gpaTrend || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
               <XAxis dataKey="semester" stroke="rgba(255,255,255,0.5)" />
               <YAxis domain={[3, 4.1]} stroke="rgba(255,255,255,0.5)" />
@@ -207,7 +249,7 @@ export default function StudentProfilePage({ params }: { params: { id: string } 
             Activities & Involvement
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {student.activities.map((activity) => (
+            {(student.activities || []).map((activity: any) => (
               <div key={activity.id} className="p-4 border border-border/50 rounded-lg hover:border-blue-500/50 transition">
                 <p className="font-semibold mb-2">{activity.name}</p>
                 <div className="space-y-1 text-sm text-muted-foreground">

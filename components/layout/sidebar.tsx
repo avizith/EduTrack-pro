@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Menu, X, BarChart3, Users, BookOpen, Award, Activity, Zap, Calendar, Settings, Database, Search, LogOut, ChevronDown, User } from 'lucide-react'
+import { Menu, X, BarChart3, Users, BookOpen, Award, Activity, Zap, Calendar, Settings, Database, Search, LogOut, ChevronDown, User, FileCheck, FileText } from 'lucide-react'
 import { useUser } from '@/lib/user-context'
 
 export function Sidebar() {
@@ -14,15 +14,13 @@ export function Sidebar() {
   const { user, setUser } = useUser()
 
   const handleLogout = async () => {
-    localStorage.removeItem('user')
-    localStorage.removeItem('isLoggedIn')
-    localStorage.removeItem('userSettings')
-    localStorage.removeItem('studentsData')
-    localStorage.removeItem('profileImage')
-    document.cookie = 'isLoggedIn=; path=/; max-age=0'
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } catch (err) {
+      console.error('Logout API failed', err)
+    }
     setUser(null)
     setIsOpen(false)
-    await new Promise(resolve => setTimeout(resolve, 100))
     router.push('/login')
   }
 
@@ -41,17 +39,14 @@ export function Sidebar() {
   const adminNavItems = [
     { href: '/dashboard', label: 'Dashboard', icon: BarChart3 },
     { href: '/admin/students', label: 'Students', icon: Users },
-    { href: '/courses', label: 'Courses', icon: BookOpen },
+    { href: '/admin/teachers', label: 'Teachers', icon: Users },
+    { href: '/admin/courses', label: 'Courses', icon: BookOpen },
     { href: '/grades', label: 'Grades', icon: Award },
-    { href: '/activities', label: 'Activities', icon: Activity },
     { href: '/attendance', label: 'Attendance', icon: Calendar },
+    { href: '/activities', label: 'Activities', icon: Activity },
     { href: '/badges', label: 'Badges', icon: Zap },
-    { href: '/timeline', label: 'Timeline', icon: Calendar },
-    { href: '/leaderboard', label: 'Leaderboard', icon: Award },
-    { href: '/analytics', label: 'Analytics', icon: BarChart3 },
+    { href: '/analytics', label: 'Reports', icon: FileText },
     { href: '/search', label: 'Search', icon: Search },
-    { href: '/database-diagram', label: 'Database', icon: Database },
-    { href: '/dbms-showcase', label: 'DBMS Showcase', icon: Database },
   ]
 
   const navItems = user?.isAdmin ? adminNavItems : studentNavItems

@@ -1,53 +1,78 @@
 'use client'
 
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
-import { studentsData } from '@/lib/students-data'
+// students data now fetched from API
 import { TrendingUp, AlertCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useUser } from '@/lib/user-context'
 
 export default function GradesPage() {
-  const [user, setUser] = useState<any>(null)
+  const { user, refreshUser } = useUser()
   const [isAdmin, setIsAdmin] = useState(false)
   const [grades, setGrades] = useState<any[]>([])
+  const [students, setStudents] = useState<any[]>([])
 
   useEffect(() => {
-    const userData = localStorage.getItem('user')
-    if (userData) {
-      const parsedUser = JSON.parse(userData)
-      setUser(parsedUser)
-      setIsAdmin(parsedUser.isAdmin || parsedUser.role === 'admin')
+    async function load() {
+      try {
+        await refreshUser()
+      } catch (err) {
+        console.error('Failed to refresh user', err)
+      }
     }
 
-    const storedStudents = localStorage.getItem('studentsData')
-    const studentsToUse = storedStudents ? JSON.parse(storedStudents) : Object.values(studentsData)
-    
-    const generatedGrades = studentsToUse.map((student: any) => {
-      const firstCourse = student.courses[0] || { name: 'N/A', grade: 'N/A', id: 'N/A' }
-      const gradeToNumber = (grade: string): number => {
-        const gradeMap: { [key: string]: number } = {
-          'A+': 95, 'A': 90, 'A-': 85,
-          'B+': 80, 'B': 75, 'B-': 70,
-          'C+': 65, 'C': 60, 'C-': 55,
-          'D': 50, 'F': 0
+    load()
+  }, [refreshUser])
+
+  useEffect(() => {
+    setIsAdmin(!!user?.isAdmin)
+
+    async function loadStudents() {
+      try {
+        const res = await fetch('/api/students')
+        if (res.ok) {
+          const studentsToUse = await res.json()
+          setStudents(studentsToUse)
+
+          const gradeToNumber = (grade: string): number => {
+            const gradeMap: { [key: string]: number } = {
+              'A+': 95, 'A': 90, 'A-': 85,
+              'B+': 80, 'B': 75, 'B-': 70,
+              'C+': 65, 'C': 60, 'C-': 55,
+              'D': 50, 'F': 0
+            }
+            return gradeMap[grade] || 0
+          }
+
+          const generatedGrades = studentsToUse.map((student: any) => {
+            const firstCourse = student.courses?.[0] || { name: 'N/A', grade: 'N/A', id: 'N/A' }
+            const marks = gradeToNumber(firstCourse.grade)
+
+            return {
+              id: student.id,
+              student: student.name,
+              course: firstCourse.id,
+              semester: student.semester,
+              grade: firstCourse.grade,
+              marks: marks,
+              gpa: student.gpa,
+            }
+          })
+
+          setGrades(generatedGrades)
+          return
         }
-        return gradeMap[grade] || 0
+      } catch (err) {
+        console.error('Failed to load students from API', err)
       }
-      
-      const marks = gradeToNumber(firstCourse.grade)
-      
-      return {
-        id: student.id,
-        student: student.name,
-        course: firstCourse.id,
-        semester: student.semester,
-        grade: firstCourse.grade,
-        marks: marks,
-        gpa: student.gpa,
-      }
-    })
-    
-    setGrades(generatedGrades)
-  }, [])
+
+      // fallback: empty
+      setStudents([])
+      setGrades([])
+    }
+
+    loadStudents()
+  }, [user])
 
   const gradeDistribution = [
     { grade: 'A', count: 45, percentage: 28 },
@@ -178,7 +203,7 @@ export default function GradesPage() {
             <div className="bg-card border border-border rounded-lg p-6">
               <h2 className="text-lg font-bold mb-4">My Course Grades</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {user.id && studentsData[user.id as keyof typeof studentsData]?.courses?.map((course: any) => (
+                {user.id && students.find((s: any) => s.id === user.id)?.courses?.map((course: any) => (
                   <div key={course.id} className="bg-secondary rounded-lg p-4 border border-border">
                     <h3 className="font-bold text-white mb-2">{course.name}</h3>
                     <div className="space-y-2">

@@ -3,31 +3,54 @@
 import { DashboardLayout } from '@/components/layout/dashboard-layout'
 import { motion } from 'framer-motion'
 import { CheckCircle, XCircle, Calendar, TrendingUp } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export default function AttendancePage() {
   const [selectedMonth, setSelectedMonth] = useState('January')
 
-  const attendanceData = [
-    { course: 'Data Structures', presented: 24, total: 25, percentage: 96 },
-    { course: 'Web Technologies', presented: 23, total: 25, percentage: 92 },
-    { course: 'Database Design', presented: 25, total: 25, percentage: 100 },
-    { course: 'Algorithms', presented: 22, total: 24, percentage: 92 },
-    { course: 'Computer Networks', presented: 21, total: 23, percentage: 91 },
-  ]
+  const [attendanceData, setAttendanceData] = useState<any[]>([])
+  const [dailyAttendance, setDailyAttendance] = useState<any[]>([])
+  const [coursesMap, setCoursesMap] = useState<Record<number, any>>({})
 
-  const dailyAttendance = [
-    { date: 'Jan 15', status: 'present', courses: ['Data Structures', 'Web Tech'] },
-    { date: 'Jan 16', status: 'present', courses: ['Database Design', 'Algorithms'] },
-    { date: 'Jan 17', status: 'absent', courses: ['Web Tech'] },
-    { date: 'Jan 18', status: 'present', courses: ['Data Structures', 'Networks'] },
-    { date: 'Jan 19', status: 'present', courses: ['All courses'] },
-    { date: 'Jan 20', status: 'present', courses: ['Database Design', 'Algorithms'] },
-  ]
+  useEffect(() => {
+    async function load() {
+      try {
+        const [aRes, cRes] = await Promise.all([fetch('/api/attendance'), fetch('/api/courses')])
+        const aJson = aRes.ok ? await aRes.json() : { data: [] }
+        const cJson = cRes.ok ? await cRes.json() : { data: [] }
+        const attendanceList = Array.isArray(aJson.data) ? aJson.data : []
+        const coursesList = Array.isArray(cJson.data) ? cJson.data : []
 
-  const overallPercentage = Math.round(
-    attendanceData.reduce((acc, c) => acc + c.percentage, 0) / attendanceData.length
-  )
+        const map: Record<number, any> = {}
+        coursesList.forEach((c: any) => { map[c.id] = c })
+        setCoursesMap(map)
+
+        // compute course summaries
+        const byCourse: Record<number, { courseId: number; presented: number; total: number }> = {}
+        attendanceList.forEach((rec: any) => {
+          const cid = rec.courseId
+          if (!byCourse[cid]) byCourse[cid] = { courseId: cid, presented: 0, total: 0 }
+          byCourse[cid].total += 1
+          if (rec.status === 'present') byCourse[cid].presented += 1
+        })
+
+        const summaries = Object.values(byCourse).map((b: any) => ({ course: map[b.courseId]?.courseName || `Course ${b.courseId}`, presented: b.presented, total: b.total, percentage: Math.round((b.presented / Math.max(1, b.total)) * 100) }))
+        setAttendanceData(summaries)
+
+        // recent logs
+        const recent = attendanceList.slice(-10).reverse().map((r: any) => ({ date: new Date(r.date).toLocaleDateString(), status: r.status, courses: [map[r.courseId]?.courseName || `Course ${r.courseId}`] }))
+        setDailyAttendance(recent)
+      } catch (err) {
+        console.error('Failed to load attendance data', err)
+        setAttendanceData([])
+        setDailyAttendance([])
+      }
+    }
+
+    load()
+  }, [])
+
+  const overallPercentage = attendanceData.length > 0 ? Math.round(attendanceData.reduce((acc, c) => acc + c.percentage, 0) / attendanceData.length) : 0
 
   return (
     <DashboardLayout>

@@ -14,10 +14,10 @@ export default function AnalyticsPage() {
 
   // Sample data for grade distribution
   const gradeDistributionData = [
-    { department: 'Engineering', students: 45 },
-    { department: 'Science', students: 38 },
-    { department: 'Commerce', students: 32 },
-    { department: 'Arts', students: 41 },
+    { name: 'Engineering', department: 'Engineering', students: 45 },
+    { name: 'Science', department: 'Science', students: 38 },
+    { name: 'Commerce', department: 'Commerce', students: 32 },
+    { name: 'Arts', department: 'Arts', students: 41 },
   ]
 
   // Sample data for pass rate

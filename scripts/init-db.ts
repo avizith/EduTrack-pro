@@ -10,13 +10,13 @@ async function initializeDatabase() {
 
   try {
     // Create database
-    await connection.execute(
+    await connection.query(
       `CREATE DATABASE IF NOT EXISTS ${process.env.DB_NAME || 'edutrack_pro'}`
     )
     console.log('✓ Database created successfully')
 
     // Use the database
-    await connection.execute(
+    await connection.query(
       `USE ${process.env.DB_NAME || 'edutrack_pro'}`
     )
 
@@ -34,7 +34,7 @@ async function initializeDatabase() {
 
       `CREATE TABLE IF NOT EXISTS session (
         id VARCHAR(255) PRIMARY KEY,
-        expiresAt TIMESTAMP,
+        expiresAt TIMESTAMP NULL DEFAULT NULL,
         token VARCHAR(255) UNIQUE,
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -51,7 +51,7 @@ async function initializeDatabase() {
         accessToken LONGTEXT,
         refreshToken LONGTEXT,
         idToken LONGTEXT,
-        expiresAt TIMESTAMP,
+        expiresAt TIMESTAMP NULL DEFAULT NULL,
         password TEXT,
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -61,7 +61,7 @@ async function initializeDatabase() {
         id VARCHAR(255) PRIMARY KEY,
         identifier VARCHAR(255),
         value TEXT,
-        expiresAt TIMESTAMP,
+        expiresAt TIMESTAMP NULL DEFAULT NULL,
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )`,
@@ -157,6 +157,25 @@ async function initializeDatabase() {
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`,
 
+      `CREATE TABLE IF NOT EXISTS teachers (
+        id INT PRIMARY KEY AUTO_INCREMENT,
+        userId VARCHAR(255) NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        department VARCHAR(100) NOT NULL,
+        phone VARCHAR(20),
+        designation VARCHAR(100) NOT NULL,
+        specialization VARCHAR(255),
+        qualification VARCHAR(255),
+        hireDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        status VARCHAR(50) NOT NULL DEFAULT 'active',
+        profileImage LONGTEXT,
+        bio LONGTEXT,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )`,
+
+
       `CREATE TABLE IF NOT EXISTS achievementTimeline (
         id INT PRIMARY KEY AUTO_INCREMENT,
         userId VARCHAR(255) NOT NULL,
@@ -187,7 +206,7 @@ async function initializeDatabase() {
         studentId INT NOT NULL,
         badgeId INT,
         issuedDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        expiryDate TIMESTAMP,
+        expiryDate TIMESTAMP NULL DEFAULT NULL,
         certificateUrl LONGTEXT NOT NULL,
         certificateNumber VARCHAR(100) NOT NULL UNIQUE,
         isVerified BOOLEAN DEFAULT FALSE,
@@ -207,7 +226,7 @@ async function initializeDatabase() {
     ]
 
     for (const table of tables) {
-      await connection.execute(table)
+      await connection.query(table)
     }
 
     console.log('✓ All tables created successfully')
